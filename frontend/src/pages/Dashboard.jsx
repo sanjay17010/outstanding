@@ -548,7 +548,7 @@ export default function Dashboard() {
                       <th className="text-right py-2.5 px-3 font-semibold">Bill Amt</th>
                       <th className="text-right py-2.5 px-3 font-semibold">Adjusted</th>
                       <th className="text-right py-2.5 px-3 font-semibold">Balance</th>
-                      <th className="text-center py-2.5 px-3 font-semibold" style={{ minWidth: "80px" }}>Age</th>
+                      <th className="text-center py-2.5 px-3 font-semibold" style={{ minWidth: "80px" }}>Days</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -598,31 +598,6 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {/* WhatsApp preview */}
-            <Card className="mt-6 p-5 no-print" data-testid="whatsapp-preview-card">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-semibold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 text-emerald-600" />
-                  WhatsApp Preview
-                </h3>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={copyWhatsApp}
-                  data-testid="whatsapp-copy-btn-2"
-                >
-                  <Copy className="w-3.5 h-3.5 mr-2" />
-                  Copy
-                </Button>
-              </div>
-              <pre
-                className="bg-slate-50 border border-slate-200 rounded-md p-4 text-xs font-mono text-slate-800 whitespace-pre-wrap max-h-80 overflow-auto"
-                data-testid="whatsapp-preview-text"
-              >
-                {whatsAppPreview || "No data to preview."}
-              </pre>
-            </Card>
-
             <input
               ref={fileInputRef}
               type="file"
@@ -666,7 +641,7 @@ export default function Dashboard() {
                         <th className="text-right py-2 px-3 font-semibold">Bill Amt</th>
                         <th className="text-right py-2 px-3 font-semibold">Adjusted</th>
                         <th className="text-right py-2 px-3 font-semibold">Balance</th>
-                        <th className="text-center py-2 px-3 font-semibold" style={{ width: "90px", minWidth: "90px" }}>Age (days)</th>
+                        <th className="text-center py-2 px-3 font-semibold" style={{ width: "90px", minWidth: "90px" }}>Days</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -682,28 +657,15 @@ export default function Dashboard() {
                           <td className="py-2 px-3 text-center" style={{ whiteSpace: "nowrap" }}>
                             <span
                               style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 6,
-                                fontSize: "12px",
-                                fontWeight: 600,
+                                fontSize: "15px",
+                                fontWeight: 700,
                                 whiteSpace: "nowrap",
                                 fontFamily: "Arial, sans-serif",
                                 fontVariantNumeric: "normal",
-                                color: ageTextColor(b.age),
+                                color: b.age > 90 ? "#991b1b" : "#000000",
                               }}
                             >
-                              <span
-                                style={{
-                                  display: "inline-block",
-                                  width: 6,
-                                  height: 6,
-                                  borderRadius: "50%",
-                                  background: ageDotColor(b.age),
-                                  flexShrink: 0,
-                                }}
-                              />
-                              {b.age}d
+                              {b.age}
                             </span>
                           </td>
                         </tr>
@@ -815,32 +777,19 @@ function PartyBlock({ group, onShareImage }) {
 }
 
 function AgePill({ age }) {
-  let color = "#047857"; // emerald
-  let dot = "#10b981";
-  if (age > 180) { color = "#b91c1c"; dot = "#ef4444"; }
-  else if (age > 90) { color = "#b45309"; dot = "#f59e0b"; }
-  else if (age > 60) { color = "#854d0e"; dot = "#eab308"; }
+  const color = age > 90 ? "#991b1b" : "#000000";
   return (
     <span
-      className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold"
+      className="whitespace-nowrap"
       style={{
         color,
-        fontSize: "12px",
+        fontSize: "15px",
+        fontWeight: 700,
         fontFamily: "Arial, sans-serif",
         fontVariantNumeric: "normal",
       }}
     >
-      <span
-        style={{
-          display: "inline-block",
-          width: 6,
-          height: 6,
-          borderRadius: "50%",
-          background: dot,
-          flexShrink: 0,
-        }}
-      />
-      {age}d
+      {age}
     </span>
   );
 }
