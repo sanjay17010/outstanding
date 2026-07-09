@@ -1,0 +1,22 @@
+{
+  "summary": "Re-verified both fixes from iteration_1. downloadPartyPng is now defined and works for multiple parties. downloadPng now toggles overflow-x:visible + passes scrollWidth so the Age column is captured. Filter persistence and all regression flows work.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "loadSavedFilters() still called on every render (line 50) — recommend lazy useState(() => loadSavedFilters()?.minAge ?? 90). Non-blocking.",
+    "Duplicate <input type='file' data-testid='file-input'> (lines 304 and 546) sharing same ref — only one is mounted at a time, but confusing. Non-blocking."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped per request)", "frontend": "100%"},
+  "seed_data_creation": "Existing /tmp/Reports.csv (1870 bills / 167 parties) reused.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 3 requested items verified at 1600x1000 viewport. Main PNG download: 937KB, filename outstanding-report-09-07-2026.png, html2canvas rendered at 1350px width including AGE column. Party PNG download: verified for ACRUX_PHARMACEUTICALS (767KB) and MADURAVALLI_PHARMA (850KB), filename format `<party>-outstanding-<asOn>.png` — no ReferenceError. Filter persistence: set {age:120, party:ACRUX, minBalance:5000, positiveOnly:off} → reloaded page → re-uploaded CSV → all 4 filter values correctly restored from localStorage key 'outstanding_filters_v1'. Regression: WhatsApp copy triggers toast (clipboard blocked in headless is expected, preview text still generated with length 1270), Reset button correctly resets to defaults, Re-upload button present.",
+  "rca of the issue": "N/A — previously-reported issues both fixed and verified."
+}

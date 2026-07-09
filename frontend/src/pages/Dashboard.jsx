@@ -156,12 +156,20 @@ export default function Dashboard() {
 
   const downloadPng = async () => {
     if (!reportRef.current) return;
+    // Temporarily remove horizontal scroll so full width (incl. Age col) is captured
+    const scroller = tableScrollRef.current;
+    const originalOverflow = scroller ? scroller.style.overflowX : null;
+    if (scroller) scroller.style.overflowX = "visible";
+    const el = reportRef.current;
+    const width = el.scrollWidth;
     try {
       toast.info("Generating image...");
-      const canvas = await html2canvas(reportRef.current, {
+      const canvas = await html2canvas(el, {
         backgroundColor: "#ffffff",
         scale: 2,
         useCORS: true,
+        width,
+        windowWidth: width,
       });
       const link = document.createElement("a");
       link.download = `outstanding-report${asOn ? "-" + asOn : ""}.png`;
@@ -170,6 +178,39 @@ export default function Dashboard() {
       toast.success("Image downloaded");
     } catch (err) {
       toast.error("Failed to generate image");
+    } finally {
+      if (scroller) scroller.style.overflowX = originalOverflow || "auto";
+    }
+  };
+
+  const downloadPartyPng = async (group) => {
+    setExportingParty(group);
+    // Wait for the hidden export node to render
+    await new Promise((r) => setTimeout(r, 80));
+    const node = partyExportRef.current;
+    if (!node) {
+      setExportingParty(null);
+      return;
+    }
+    try {
+      toast.info(`Generating image for ${group.party}...`);
+      const canvas = await html2canvas(node, {
+        backgroundColor: "#ffffff",
+        scale: 2,
+        useCORS: true,
+        width: node.scrollWidth,
+        windowWidth: node.scrollWidth,
+      });
+      const link = document.createElement("a");
+      const safe = group.party.replace(/[^a-z0-9]+/gi, "_").slice(0, 40);
+      link.download = `${safe}-outstanding${asOn ? "-" + asOn : ""}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      toast.success(`${group.party} image downloaded`);
+    } catch (err) {
+      toast.error("Failed to generate image");
+    } finally {
+      setExportingParty(null);
     }
   };
 
