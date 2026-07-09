@@ -25,7 +25,6 @@ function loadSavedFilters() {
     return {
       minAge: p.minAge ?? 90,
       partyQuery: p.partyQuery ?? "",
-      minBalance: p.minBalance ?? "",
       positiveOnly: p.positiveOnly ?? true,
     };
   } catch {
@@ -50,20 +49,20 @@ export default function Dashboard() {
   const saved = loadSavedFilters();
   const [minAge, setMinAge] = useState(saved?.minAge ?? 90);
   const [partyQuery, setPartyQuery] = useState(saved?.partyQuery ?? "");
-  const [minBalance, setMinBalance] = useState(saved?.minBalance ?? "");
   const [positiveOnly, setPositiveOnly] = useState(saved?.positiveOnly ?? true);
+  const [partyDropdownOpen, setPartyDropdownOpen] = useState(false);
 
   // Persist filters
   useEffect(() => {
     try {
       localStorage.setItem(
         FILTERS_KEY,
-        JSON.stringify({ minAge, partyQuery, minBalance, positiveOnly })
+        JSON.stringify({ minAge, partyQuery, positiveOnly })
       );
     } catch {
       /* ignore quota errors */
     }
-  }, [minAge, partyQuery, minBalance, positiveOnly]);
+  }, [minAge, partyQuery, positiveOnly]);
 
   const fileInputRef = useRef(null);
   const reportRef = useRef(null);
@@ -101,7 +100,6 @@ export default function Dashboard() {
 
   const filteredGroups = useMemo(() => {
     const q = partyQuery.trim().toLowerCase();
-    const minBal = Number(minBalance) || 0;
     const minAgeNum = Number(minAge) || 0;
     const filtered = rawRows.filter((r) => {
       if (r.age < minAgeNum) return false;
@@ -109,12 +107,23 @@ export default function Dashboard() {
       if (q && !r.party.toLowerCase().includes(q)) return false;
       return true;
     });
-    let groups = groupByParty(filtered);
-    if (minBal > 0) {
-      groups = groups.filter((g) => Math.abs(g.balance) >= minBal);
-    }
-    return groups;
-  }, [rawRows, minAge, partyQuery, minBalance, positiveOnly]);
+    return groupByParty(filtered);
+  }, [rawRows, minAge, partyQuery, positiveOnly]);
+
+  // Unique party names (for autocomplete dropdown)
+  const allPartyNames = useMemo(() => {
+    const set = new Set();
+    for (const r of rawRows) set.add(r.party);
+    return Array.from(set).sort();
+  }, [rawRows]);
+
+  const partySuggestions = useMemo(() => {
+    const q = partyQuery.trim().toLowerCase();
+    const list = q
+      ? allPartyNames.filter((p) => p.toLowerCase().includes(q))
+      : allPartyNames;
+    return list.slice(0, 30);
+  }, [allPartyNames, partyQuery]);
 
   const stats = useMemo(() => {
     let total = 0;
@@ -131,7 +140,6 @@ export default function Dashboard() {
   const resetFilters = () => {
     setMinAge(90);
     setPartyQuery("");
-    setMinBalance("");
     setPositiveOnly(true);
   };
 
@@ -141,7 +149,6 @@ export default function Dashboard() {
       groups: filteredGroups,
       filters: {
         minAge: Number(minAge),
-        minBalance: Number(minBalance) || 0,
         partyQuery,
         positiveOnly,
       },
@@ -269,13 +276,12 @@ export default function Dashboard() {
             groups: filteredGroups,
             filters: {
               minAge: Number(minAge),
-              minBalance: Number(minBalance) || 0,
               partyQuery,
               positiveOnly,
             },
           })
         : "",
-    [rawRows, filteredGroups, asOn, minAge, minBalance, partyQuery, positiveOnly]
+    [rawRows, filteredGroups, asOn, minAge, partyQuery, positiveOnly]
   );
 
   return (
@@ -365,7 +371,7 @@ export default function Dashboard() {
                   Filters
                 </h3>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <Label className="text-xs uppercase tracking-wider text-slate-500 font-semibold">
                     Age &gt; (days)
@@ -379,34 +385,64 @@ export default function Dashboard() {
                     data-testid="filter-age"
                   />
                 </div>
-                <div>
+                <div className="relative">
                   <Label className="text-xs uppercase tracking-wider text-slate-500 font-semibold">
                     Party name
                   </Label>
                   <div className="relative mt-1.5">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 z-10" />
                     <Input
                       value={partyQuery}
-                      onChange={(e) => setPartyQuery(e.target.value)}
+                      onChange={(e) => {
+                        setPartyQuery(e.target.value);
+                        setPartyDropdownOpen(true);
+                      }}
+                      onFocus={() => setPartyDropdownOpen(true)}
+                      onBlur={() => setTimeout(() => setPartyDropdownOpen(false), 150)}
                       placeholder="Search party..."
-                      className="pl-9"
+                      className="pl-9 pr-8"
                       data-testid="filter-party"
+                      autoComplete="off"
                     />
+                    {partyQuery && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setPartyQuery("");
+                          setPartyDropdownOpen(false);
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-lg leading-none"
+                        aria-label="Clear party filter"
+                        data-testid="clear-party-btn"
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
-                </div>
-                <div>
-                  <Label className="text-xs uppercase tracking-wider text-slate-500 font-semibold">
-                    Min balance (₹)
-                  </Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={minBalance}
-                    onChange={(e) => setMinBalance(e.target.value)}
-                    placeholder="0"
-                    className="mt-1.5"
-                    data-testid="filter-min-balance"
-                  />
+                  {partyDropdownOpen && partySuggestions.length > 0 && (
+                    <ul
+                      className="absolute z-30 mt-1 left-0 right-0 max-h-60 overflow-auto bg-white border border-slate-200 rounded-md shadow-lg"
+                      data-testid="party-suggestions"
+                    >
+                      {partySuggestions.map((p) => (
+                        <li key={p}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setPartyQuery(p);
+                              setPartyDropdownOpen(false);
+                            }}
+                            className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 truncate"
+                            data-testid="party-suggestion-item"
+                          >
+                            {p}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
                 <div className="flex flex-col justify-end">
                   <div className="flex items-center justify-between rounded-md border border-slate-200 px-3 py-2 bg-slate-50">
@@ -478,7 +514,6 @@ export default function Dashboard() {
                     )}
                     <p className="text-xs text-slate-500 mt-2">
                       Filters: Age &gt; {minAge} days
-                      {minBalance ? ` · Balance ≥ ₹${formatINR(Number(minBalance))}` : ""}
                       {partyQuery ? ` · Party: "${partyQuery}"` : ""}
                       {positiveOnly ? " · Positive only" : ""}
                     </p>
@@ -647,16 +682,27 @@ export default function Dashboard() {
                           <td className="py-2 px-3 text-center" style={{ whiteSpace: "nowrap" }}>
                             <span
                               style={{
-                                display: "inline-block",
-                                padding: "2px 10px",
-                                borderRadius: "999px",
-                                fontSize: "11px",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 6,
+                                fontSize: "12px",
                                 fontWeight: 600,
-                                border: "1px solid",
                                 whiteSpace: "nowrap",
-                                ...ageStyle(b.age),
+                                fontFamily: "Arial, sans-serif",
+                                fontVariantNumeric: "normal",
+                                color: ageTextColor(b.age),
                               }}
                             >
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: "50%",
+                                  background: ageDotColor(b.age),
+                                  flexShrink: 0,
+                                }}
+                              />
                               {b.age}d
                             </span>
                           </td>
@@ -769,23 +815,48 @@ function PartyBlock({ group, onShareImage }) {
 }
 
 function AgePill({ age }) {
-  let cls = "bg-emerald-50 text-emerald-700 border-emerald-200";
-  if (age > 180) cls = "bg-red-50 text-red-700 border-red-200";
-  else if (age > 90) cls = "bg-amber-50 text-amber-700 border-amber-200";
-  else if (age > 60) cls = "bg-yellow-50 text-yellow-800 border-yellow-200";
+  let color = "#047857"; // emerald
+  let dot = "#10b981";
+  if (age > 180) { color = "#b91c1c"; dot = "#ef4444"; }
+  else if (age > 90) { color = "#b45309"; dot = "#f59e0b"; }
+  else if (age > 60) { color = "#854d0e"; dot = "#eab308"; }
   return (
     <span
-      className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${cls}`}
+      className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold"
+      style={{
+        color,
+        fontSize: "12px",
+        fontFamily: "Arial, sans-serif",
+        fontVariantNumeric: "normal",
+      }}
     >
+      <span
+        style={{
+          display: "inline-block",
+          width: 6,
+          height: 6,
+          borderRadius: "50%",
+          background: dot,
+          flexShrink: 0,
+        }}
+      />
       {age}d
     </span>
   );
 }
 
-// Inline style version used for html2canvas exports (avoids tailwind class quirks in captures).
-function ageStyle(age) {
-  if (age > 180) return { background: "#fef2f2", color: "#b91c1c", borderColor: "#fecaca" };
-  if (age > 90) return { background: "#fffbeb", color: "#b45309", borderColor: "#fde68a" };
-  if (age > 60) return { background: "#fefce8", color: "#854d0e", borderColor: "#fef08a" };
-  return { background: "#ecfdf5", color: "#047857", borderColor: "#a7f3d0" };
+// Inline colors used for html2canvas exports (plain colored text with dot,
+// avoids tabular-nums / pill-background rendering bugs in html2canvas).
+function ageTextColor(age) {
+  if (age > 180) return "#b91c1c";
+  if (age > 90) return "#b45309";
+  if (age > 60) return "#854d0e";
+  return "#047857";
+}
+
+function ageDotColor(age) {
+  if (age > 180) return "#ef4444";
+  if (age > 90) return "#f59e0b";
+  if (age > 60) return "#eab308";
+  return "#10b981";
 }
