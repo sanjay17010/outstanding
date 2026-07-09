@@ -183,7 +183,7 @@ export default function Dashboard() {
     }
   };
 
-  const downloadPartyPng = async (group) => {
+  const copyPartyImageToClipboard = async (group) => {
     setExportingParty(group);
     // Wait for the hidden export node to render
     await new Promise((r) => setTimeout(r, 80));
@@ -193,7 +193,7 @@ export default function Dashboard() {
       return;
     }
     try {
-      toast.info(`Generating image for ${group.party}...`);
+      toast.info(`Copying image for ${group.party}...`);
       const canvas = await html2canvas(node, {
         backgroundColor: "#ffffff",
         scale: 2,
@@ -201,12 +201,38 @@ export default function Dashboard() {
         width: node.scrollWidth,
         windowWidth: node.scrollWidth,
       });
+
+      // Convert canvas to blob and copy to clipboard as an image
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("Blob creation failed");
+
+      const canUseClipboardImage =
+        typeof ClipboardItem !== "undefined" &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.write === "function";
+
+      if (canUseClipboardImage) {
+        try {
+          await navigator.clipboard.write([
+            new ClipboardItem({ "image/png": blob }),
+          ]);
+          toast.success(
+            `${group.party} image copied — paste (Ctrl+V) into WhatsApp Web`
+          );
+          return;
+        } catch (clipErr) {
+          // Fall through to download fallback
+        }
+      }
+
+      // Fallback: download the image if clipboard write is unavailable/denied
       const link = document.createElement("a");
       const safe = group.party.replace(/[^a-z0-9]+/gi, "_").slice(0, 40);
       link.download = `${safe}-outstanding${asOn ? "-" + asOn : ""}.png`;
-      link.href = canvas.toDataURL("image/png");
+      link.href = URL.createObjectURL(blob);
       link.click();
-      toast.success(`${group.party} image downloaded`);
+      URL.revokeObjectURL(link.href);
+      toast.info("Clipboard blocked — image downloaded instead");
     } catch (err) {
       toast.error("Failed to generate image");
     } finally {
@@ -483,7 +509,7 @@ export default function Dashboard() {
                       <PartyBlock
                         key={g.party + gi}
                         group={g}
-                        onShareImage={() => downloadPartyPng(g)}
+                        onShareImage={() => copyPartyImageToClipboard(g)}
                         asOn={asOn}
                       />
                     ))}
@@ -677,10 +703,10 @@ function PartyBlock({ group, onShareImage }) {
             onClick={onShareImage}
             className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 px-2 py-1 rounded transition-colors"
             data-testid="party-share-image-btn"
-            title={`Download image for ${group.party}`}
+            title={`Copy image of ${group.party} outstanding to clipboard`}
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            Share
+            Copy image
           </button>
         </td>
       </tr>
