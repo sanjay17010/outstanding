@@ -1,34 +1,37 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+/* Global finance dashboard styles */
+.App {
+  text-align: left;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+/* Print styles: hide filters, nav; keep report */
+@media print {
+  body {
+    background: #fff !important;
+  }
+  .no-print,
+  [data-print="hide"] {
+    display: none !important;
+  }
+  #printable-report {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  .print-break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  table {
+    font-size: 11px !important;
+  }
 }
 
-.App-link {
-    color: #61dafb;
-}
-
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+/* Drag over feedback */
+.drop-zone-active {
+  border-color: rgb(37 99 235) !important;
+  background-color: rgb(239 246 255) !important;
 }
