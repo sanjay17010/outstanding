@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useCallback } from "react";
+import { useMemo, useRef, useState, useCallback, useEffect } from "react";
 import { toast } from "sonner";
 import html2canvas from "html2canvas";
 import {
@@ -12,7 +12,26 @@ import {
   Copy,
   IndianRupee,
   ClipboardList,
+  Image as ImageIcon,
 } from "lucide-react";
+
+const FILTERS_KEY = "outstanding_filters_v1";
+
+function loadSavedFilters() {
+  try {
+    const raw = localStorage.getItem(FILTERS_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    return {
+      minAge: p.minAge ?? 90,
+      partyQuery: p.partyQuery ?? "",
+      minBalance: p.minBalance ?? "",
+      positiveOnly: p.positiveOnly ?? true,
+    };
+  } catch {
+    return null;
+  }
+}
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -27,14 +46,30 @@ export default function Dashboard() {
   const [fileName, setFileName] = useState("");
   const [dragOver, setDragOver] = useState(false);
 
-  // Filters
-  const [minAge, setMinAge] = useState(90);
-  const [partyQuery, setPartyQuery] = useState("");
-  const [minBalance, setMinBalance] = useState("");
-  const [positiveOnly, setPositiveOnly] = useState(true);
+  // Filters (hydrated from localStorage on mount)
+  const saved = loadSavedFilters();
+  const [minAge, setMinAge] = useState(saved?.minAge ?? 90);
+  const [partyQuery, setPartyQuery] = useState(saved?.partyQuery ?? "");
+  const [minBalance, setMinBalance] = useState(saved?.minBalance ?? "");
+  const [positiveOnly, setPositiveOnly] = useState(saved?.positiveOnly ?? true);
+
+  // Persist filters
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        FILTERS_KEY,
+        JSON.stringify({ minAge, partyQuery, minBalance, positiveOnly })
+      );
+    } catch {
+      /* ignore quota errors */
+    }
+  }, [minAge, partyQuery, minBalance, positiveOnly]);
 
   const fileInputRef = useRef(null);
   const reportRef = useRef(null);
+  const tableScrollRef = useRef(null);
+  const partyExportRef = useRef(null);
+  const [exportingParty, setExportingParty] = useState(null);
 
   const handleFile = useCallback((file) => {
     if (!file) return;
@@ -382,7 +417,7 @@ export default function Dashboard() {
               </div>
 
               {/* Table */}
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" ref={tableScrollRef}>
                 <table className="w-full text-sm tabular-nums" data-testid="outstanding-table">
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider">
@@ -404,7 +439,12 @@ export default function Dashboard() {
                       </tr>
                     )}
                     {filteredGroups.map((g, gi) => (
-                      <PartyBlock key={g.party + gi} group={g} />
+                      <PartyBlock
+                        key={g.party + gi}
+                        group={g}
+                        onShareImage={() => downloadPartyPng(g)}
+                        asOn={asOn}
+                      />
                     ))}
                     {filteredGroups.length > 0 && (
                       <tr className="bg-slate-900 text-white font-semibold print-break-inside-avoid">
@@ -470,6 +510,88 @@ export default function Dashboard() {
               onChange={(e) => handleFile(e.target.files?.[0])}
               data-testid="file-input"
             />
+
+            {/* Hidden per-party export template (positioned off-screen, not display:none so html2canvas can render it) */}
+            {exportingParty && (
+              <div
+                style={{
+                  position: "fixed",
+                  left: "-10000px",
+                  top: 0,
+                  width: "900px",
+                  background: "#ffffff",
+                }}
+                aria-hidden="true"
+              >
+                <div
+                  ref={partyExportRef}
+                  className="bg-white p-6"
+                  data-testid="party-export-template"
+                  style={{ width: "900px", fontFamily: "'IBM Plex Sans', sans-serif" }}
+                >
+                  <div className="border-b border-slate-200 pb-4 mb-4">
+                    <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+                      {exportingParty.party}
+                    </h2>
+                    <p className="text-sm text-slate-500 mt-1">
+                      Outstanding Statement{asOn ? ` — As on ${asOn}` : ""}
+                    </p>
+                  </div>
+                  <table className="w-full text-sm tabular-nums">
+                    <thead>
+                      <tr className="bg-slate-100 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider">
+                        <th className="text-left py-2 px-3 font-semibold">Doc No</th>
+                        <th className="text-center py-2 px-3 font-semibold">Bill Date</th>
+                        <th className="text-right py-2 px-3 font-semibold">Payable</th>
+                        <th className="text-right py-2 px-3 font-semibold">Adjusted</th>
+                        <th className="text-right py-2 px-3 font-semibold">Balance</th>
+                        <th className="text-center py-2 px-3 font-semibold">Age (days)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {exportingParty.items.map((b, i) => (
+                        <tr key={b.docNo + i} className="border-t border-slate-100">
+                          <td className="py-2 px-3 font-mono text-xs text-slate-700">{b.docNo}</td>
+                          <td className="py-2 px-3 text-center text-slate-600">{b.billDate}</td>
+                          <td className="py-2 px-3 text-right text-slate-700">{formatINR(b.payable)}</td>
+                          <td className="py-2 px-3 text-right text-slate-500">{formatINR(b.adjusted)}</td>
+                          <td className="py-2 px-3 text-right font-semibold text-slate-900">
+                            {formatINR(b.balance)}
+                          </td>
+                          <td className="py-2 px-3 text-center">
+                            <span
+                              style={{
+                                display: "inline-block",
+                                padding: "2px 8px",
+                                borderRadius: "999px",
+                                fontSize: "11px",
+                                fontWeight: 600,
+                                border: "1px solid",
+                                ...ageStyle(b.age),
+                              }}
+                            >
+                              {b.age}d
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      <tr className="bg-slate-900 text-white font-semibold">
+                        <td className="py-3 px-3" colSpan={2}>
+                          TOTAL
+                        </td>
+                        <td className="py-3 px-3 text-right">{formatINR(exportingParty.payable)}</td>
+                        <td className="py-3 px-3 text-right">{formatINR(exportingParty.adjusted)}</td>
+                        <td className="py-3 px-3 text-right">₹ {formatINR(exportingParty.balance)}</td>
+                        <td></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p className="text-[11px] text-slate-400 mt-3 text-right">
+                    Generated {new Date().toLocaleString("en-IN")}
+                  </p>
+                </div>
+              </div>
+            )}
           </>
         )}
       </main>
@@ -498,15 +620,27 @@ function StatBox({ label, value, accent }) {
   );
 }
 
-function PartyBlock({ group }) {
+function PartyBlock({ group, onShareImage }) {
   return (
     <>
       <tr className="bg-blue-50/60 border-t border-slate-200 print-break-inside-avoid">
-        <td className="py-2 px-4 font-semibold text-slate-900" colSpan={7}>
+        <td className="py-2 px-4 font-semibold text-slate-900" colSpan={6}>
           {group.party}{" "}
           <span className="text-xs text-slate-500 font-normal">
             ({group.items.length} bill{group.items.length !== 1 ? "s" : ""})
           </span>
+        </td>
+        <td className="py-2 px-3 text-right no-print" data-print="hide">
+          <button
+            type="button"
+            onClick={onShareImage}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 px-2 py-1 rounded transition-colors"
+            data-testid="party-share-image-btn"
+            title={`Download image for ${group.party}`}
+          >
+            <ImageIcon className="w-3.5 h-3.5" />
+            Share
+          </button>
         </td>
       </tr>
       {group.items.map((b, i) => (
@@ -559,4 +693,12 @@ function AgePill({ age }) {
       {age}d
     </span>
   );
+}
+
+// Inline style version used for html2canvas exports (avoids tailwind class quirks in captures).
+function ageStyle(age) {
+  if (age > 180) return { background: "#fef2f2", color: "#b91c1c", borderColor: "#fecaca" };
+  if (age > 90) return { background: "#fffbeb", color: "#b45309", borderColor: "#fde68a" };
+  if (age > 60) return { background: "#fefce8", color: "#854d0e", borderColor: "#fef08a" };
+  return { background: "#ecfdf5", color: "#047857", borderColor: "#a7f3d0" };
 }

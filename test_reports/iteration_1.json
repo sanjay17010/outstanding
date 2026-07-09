@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend-only testing of Outstanding Report Filter. Verified 3 requested items. Filter persistence (localStorage) works. Per-party Share button feature is BROKEN due to missing `downloadPartyPng` function (ReferenceError). Main PNG Age-column fix (overflow-x:visible + scrollWidth) is NOT present in code as described in the review request — the `downloadPng` function was not updated. Regression flows (upload, filter, WhatsApp copy/preview, reset, re-upload) all work.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Dashboard.jsx / PartyBlock Share button",
+        "issue": "Clicking party 'Share' button throws Uncaught ReferenceError: `downloadPartyPng is not defined`. The onClick handler at line 445 calls `downloadPartyPng(g)` but this function is never defined in Dashboard.jsx. The per-party PNG feature is completely non-functional and an error overlay covers the UI in dev mode after click.",
+        "selector": "[data-testid='party-share-image-btn']",
+        "priority": "CRITICAL"
+      },
+      {
+        "component": "Dashboard.jsx / downloadPng",
+        "issue": "The described bug fix for the 'Age column missing in Download PNG' was NOT implemented. Current `downloadPng` (lines 157-174) does not toggle `tableScrollRef.current.style.overflowX = 'visible'` nor pass `width`/`windowWidth` = scrollWidth to html2canvas. On viewports where the table overflows horizontally, the Age column will still be clipped. Also observed inconsistent behavior in playwright — first click timed-out waiting for download; second attempt produced 0-byte download (likely html2canvas performance/timeouts on large 167-party dataset).",
+        "selector": "[data-testid='download-png-btn']",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [
+      {"flow": "Per-party PNG share", "issue": "downloadPartyPng not defined — feature completely broken; hidden party-export-template never mounts because exportingParty state is never set.", "affected_selectors": ["[data-testid='party-share-image-btn']", "[data-testid='party-export-template']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "IMPLEMENT the missing `downloadPartyPng(group)` function in /app/frontend/src/pages/Dashboard.jsx. It must: (1) setExportingParty(group), (2) setTimeout ~60ms to wait for hidden template to render, (3) call html2canvas(partyExportRef.current, { backgroundColor:'#ffffff', scale:2 }), (4) trigger download with filename `${group.party}-outstanding-DD-MM-YYYY.png`, (5) setExportingParty(null) in finally.",
+    "IMPLEMENT the Age-column fix inside `downloadPng`: temporarily set `tableScrollRef.current.style.overflowX = 'visible'` before html2canvas, pass `width: reportRef.current.scrollWidth` and `windowWidth: reportRef.current.scrollWidth` options, then restore overflowX in finally block.",
+    "After fixes, re-verify Age header appears in the exported PNG (visible width should include the AGE column) and that per-party download produces a valid non-zero PNG named `<party>-outstanding-<date>.png`."
+  ],
+  "critical_code_review_comments": [
+    "Dashboard.jsx line 445 references `downloadPartyPng` which is not defined anywhere in the module — this is a build-time missable but runtime-fatal bug. A lint rule (no-undef) would have caught it.",
+    "`downloadPng` claims (per PRD) to include an Age-column overflow fix, but the code contains no such logic — the review handoff description is out of sync with implementation.",
+    "loadSavedFilters is called on every render (line 50) — should be lazy `useState(() => loadSavedFilters()?.minAge ?? 90)` to avoid parsing localStorage each render.",
+    "The <input type='file'> with data-testid='file-input' is duplicated (lines 264 and 506) sharing the same ref. Not fatal (only one is mounted at a time) but confusing."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not tested per request)", "frontend": "60%"},
+  "seed_data_creation": "Downloaded sample Reports.csv to /tmp/Reports.csv (1870 rows, 167 parties)",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "CSV sample at /tmp/Reports.csv. Two critical fixes needed by main agent: (1) add downloadPartyPng function, (2) update downloadPng to include overflow-x/scrollWidth fix for Age column. Filter persistence and other regression flows are working — no need to re-test those extensively.",
+  "rca of the issue": "Per-party Share: `downloadPartyPng` function was never added to Dashboard.jsx though the onClick handler and all supporting infra (exportingParty state, partyExportRef, hidden template, ageStyle helper) exist. Reproduction: upload CSV → click any [data-testid='party-share-image-btn'] → observe ReferenceError in console/overlay. Mitigation: define the function as described in action items."
+}
