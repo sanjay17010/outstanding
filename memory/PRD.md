@@ -35,6 +35,12 @@
 - IBM Plex Sans typography, Swiss/finance aesthetic.
 - Full `data-testid` coverage.
 
+## Iteration 2 (2026-02-09)
+- **Per-party PNG "Share" button** in each party header row — downloads an image containing only that party's dues (party name title, doc/date/payable/adjusted/balance/age columns, and total row). File named `<PARTY>-outstanding-<asOn>.png`.
+- **Bug fix**: Age column was clipped in main PNG export. Now `downloadPng` toggles `overflow-x:visible` on the table scroller and passes `width/windowWidth = scrollWidth` to html2canvas, so full width (incl. Age column) is captured.
+- **Filter persistence**: age threshold, party search, min balance and positive-only toggle now persist in localStorage (`outstanding_filters_v1`) and are restored on next visit.
+- Verified via testing_agent iteration_2 — 100% frontend pass, 3/3 items confirmed.
+
 ## What's Deferred (P1 backlog)
 - P1: Ageing buckets summary card (0-30 / 31-60 / 61-90 / 91-180 / >180).
 - P1: Column sort toggles inside table.
