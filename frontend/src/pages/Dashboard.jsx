@@ -184,16 +184,15 @@ export default function Dashboard() {
   };
 
   const copyPartyImageToClipboard = async (group) => {
-    setExportingParty(group);
-    // Wait for the hidden export node to render
-    await new Promise((r) => setTimeout(r, 80));
-    const node = partyExportRef.current;
-    if (!node) {
-      setExportingParty(null);
-      return;
-    }
-    try {
-      toast.info(`Copying image for ${group.party}...`);
+    // Build a Promise<Blob> synchronously inside the click handler and hand it to
+    // ClipboardItem — Chrome/Edge/Safari preserve the user-activation this way
+    // even though html2canvas rendering takes a few seconds.
+    const blobPromise = (async () => {
+      setExportingParty(group);
+      // Wait for React to mount the hidden template
+      await new Promise((r) => setTimeout(r, 80));
+      const node = partyExportRef.current;
+      if (!node) throw new Error("Export template not mounted");
       const canvas = await html2canvas(node, {
         backgroundColor: "#ffffff",
         scale: 2,
@@ -201,31 +200,51 @@ export default function Dashboard() {
         width: node.scrollWidth,
         windowWidth: node.scrollWidth,
       });
-
-      // Convert canvas to blob and copy to clipboard as an image
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, "image/png")
+      );
       if (!blob) throw new Error("Blob creation failed");
+      return blob;
+    })();
 
-      const canUseClipboardImage =
-        typeof ClipboardItem !== "undefined" &&
-        navigator.clipboard &&
-        typeof navigator.clipboard.write === "function";
+    const canUseClipboardImage =
+      typeof ClipboardItem !== "undefined" &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === "function";
 
+    try {
+      toast.info(`Copying image for ${group.party}...`);
       if (canUseClipboardImage) {
         try {
+          // Pass the Promise — this pattern is required for Chrome/Edge to
+          // preserve transient activation across async work.
           await navigator.clipboard.write([
-            new ClipboardItem({ "image/png": blob }),
+            new ClipboardItem({ "image/png": blobPromise }),
           ]);
           toast.success(
             `${group.party} image copied — paste (Ctrl+V) into WhatsApp Web`
           );
           return;
         } catch (clipErr) {
-          // Fall through to download fallback
+          // Clipboard blocked or promise-form unsupported — try again with
+          // resolved blob (older Firefox path), otherwise fall through to download.
+          try {
+            const blob = await blobPromise;
+            await navigator.clipboard.write([
+              new ClipboardItem({ "image/png": blob }),
+            ]);
+            toast.success(
+              `${group.party} image copied — paste (Ctrl+V) into WhatsApp Web`
+            );
+            return;
+          } catch {
+            /* fall through */
+          }
         }
       }
 
       // Fallback: download the image if clipboard write is unavailable/denied
+      const blob = await blobPromise;
       const link = document.createElement("a");
       const safe = group.party.replace(/[^a-z0-9]+/gi, "_").slice(0, 40);
       link.download = `${safe}-outstanding${asOn ? "-" + asOn : ""}.png`;
@@ -489,12 +508,12 @@ export default function Dashboard() {
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider">
                       <th className="text-left py-2.5 px-4 font-semibold w-[28%]">Party Name</th>
-                      <th className="text-left py-2.5 px-3 font-semibold">Doc No</th>
+                      <th className="text-left py-2.5 px-3 font-semibold">Bill No</th>
                       <th className="text-center py-2.5 px-3 font-semibold">Bill Date</th>
-                      <th className="text-right py-2.5 px-3 font-semibold">Payable</th>
+                      <th className="text-right py-2.5 px-3 font-semibold">Bill Amt</th>
                       <th className="text-right py-2.5 px-3 font-semibold">Adjusted</th>
                       <th className="text-right py-2.5 px-3 font-semibold">Balance</th>
-                      <th className="text-center py-2.5 px-3 font-semibold">Age</th>
+                      <th className="text-center py-2.5 px-3 font-semibold" style={{ minWidth: "80px" }}>Age</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -607,12 +626,12 @@ export default function Dashboard() {
                   <table className="w-full text-sm tabular-nums">
                     <thead>
                       <tr className="bg-slate-100 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider">
-                        <th className="text-left py-2 px-3 font-semibold">Doc No</th>
+                        <th className="text-left py-2 px-3 font-semibold">Bill No</th>
                         <th className="text-center py-2 px-3 font-semibold">Bill Date</th>
-                        <th className="text-right py-2 px-3 font-semibold">Payable</th>
+                        <th className="text-right py-2 px-3 font-semibold">Bill Amt</th>
                         <th className="text-right py-2 px-3 font-semibold">Adjusted</th>
                         <th className="text-right py-2 px-3 font-semibold">Balance</th>
-                        <th className="text-center py-2 px-3 font-semibold">Age (days)</th>
+                        <th className="text-center py-2 px-3 font-semibold" style={{ width: "90px", minWidth: "90px" }}>Age (days)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -625,15 +644,16 @@ export default function Dashboard() {
                           <td className="py-2 px-3 text-right font-semibold text-slate-900">
                             {formatINR(b.balance)}
                           </td>
-                          <td className="py-2 px-3 text-center">
+                          <td className="py-2 px-3 text-center" style={{ whiteSpace: "nowrap" }}>
                             <span
                               style={{
                                 display: "inline-block",
-                                padding: "2px 8px",
+                                padding: "2px 10px",
                                 borderRadius: "999px",
                                 fontSize: "11px",
                                 fontWeight: 600,
                                 border: "1px solid",
+                                whiteSpace: "nowrap",
                                 ...ageStyle(b.age),
                               }}
                             >
@@ -755,7 +775,7 @@ function AgePill({ age }) {
   else if (age > 60) cls = "bg-yellow-50 text-yellow-800 border-yellow-200";
   return (
     <span
-      className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cls}`}
+      className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${cls}`}
     >
       {age}d
     </span>
