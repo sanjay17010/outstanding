@@ -1,0 +1,123 @@
+{
+  "project_name": "Pharma Accounts Receivable Filter Dashboard",
+  "theme": "Light Theme (Mandatory for printability and WhatsApp sharing)",
+  "emotional_archetype": "ARCHETYPE 4: SWISS & HIGH-CONTRAST (Authority, Clarity, Truth) adapted for Finance",
+  "typography": {
+    "headings": {
+      "family": "IBM Plex Sans",
+      "weight": "font-semibold to font-bold",
+      "tracking": "tracking-tight",
+      "rules": "Never use Inter for headings. Use IBM Plex Sans for a crisp, authoritative, numbers-friendly look."
+    },
+    "body": {
+      "family": "IBM Plex Sans",
+      "weight": "font-normal",
+      "tracking": "tracking-normal",
+      "rules": "Numbers must use tabular lining (tabular-nums) for perfect column alignment."
+    },
+    "hierarchy": {
+      "h1": "text-3xl sm:text-4xl",
+      "h2": "text-xl sm:text-2xl",
+      "h3": "text-lg sm:text-xl",
+      "body": "text-sm",
+      "labels": "text-xs uppercase tracking-[0.1em] font-semibold text-muted-foreground"
+    }
+  },
+  "colors": {
+    "backgrounds": {
+      "page": "bg-stone-50 or bg-[#F9F9FA] (Off-white/light gray)",
+      "container": "bg-white",
+      "header": "bg-white border-b border-border/40"
+    },
+    "text": {
+      "primary": "text-slate-900",
+      "secondary": "text-slate-500",
+      "accent": "text-blue-700"
+    },
+    "status": {
+      "overdue_critical": "text-red-600 bg-red-50 border border-red-200",
+      "overdue_warning": "text-amber-600 bg-amber-50 border border-amber-200",
+      "positive_balance": "text-emerald-600 bg-emerald-50 border border-emerald-200"
+    },
+    "borders": {
+      "default": "border-slate-200"
+    }
+  },
+  "grids_and_layouts": {
+    "spacing_system": "Dense but legible. Use Tailwind scale generously for outer containers (p-6, p-8), tighter inside tables (p-2, p-3).",
+    "dashboard_grid": "MODE B: High Density Grid. grid-cols-1 md:grid-cols-3 or 4. Gap-4 to Gap-6.",
+    "cards": "Flat solid surfaces. 1px subtle border (border-border). No heavy shadows. max 8px border-radius (rounded-md).",
+    "alignment": "All financial numbers MUST be right-aligned. Party names left-aligned. Dates center-aligned.",
+    "table_layout": "Cardless or single large white container. Use sticky headers for the table."
+  },
+  "visual_enhancers": {
+    "borders": "Expose the skeleton. Use 1px borders between rows to maintain reading line.",
+    "hover_states": "Subtle row highlight (hover:bg-slate-50). Actions buttons darken on hover.",
+    "empty_state": "Clean, structured empty state for CSV upload area with dashed borders (border-dashed border-2 border-slate-300 bg-slate-50).",
+    "scrims": "No transparent backgrounds behind text. Overlays must use backdrop-blur-md bg-white/70."
+  },
+  "components": {
+    "upload_zone": {
+      "type": "Custom HTML/Tailwind",
+      "description": "Large drag-and-drop zone. Visual feedback on drag-over.",
+      "data_testid": "csv-upload-zone"
+    },
+    "filters": {
+      "search": "Shadcn Input for Party Name with search icon.",
+      "age_slider": "Input number or slider for 'Days > X'.",
+      "balance_filter": "Input number for 'Min Balance'.",
+      "toggle": "Shadcn Switch for 'Show only positive balances'.",
+      "data_testid": "dashboard-filters"
+    },
+    "data_table": {
+      "type": "Custom HTML/Tailwind Table or Shadcn Table",
+      "description": "Party-wise grouping. Subtotals per party. Sticky header. Highlight age > 90 days in red.",
+      "columns": ["Party Name", "Doc No", "Bill Date", "Payable", "Adjusted", "Balance", "Age"],
+      "data_testid": "outstanding-table"
+    },
+    "export_actions": {
+      "whatsapp": "Pill-shaped button, green-600 text/icon. Generates formatted text (Monospace/Pre-formatted style) copied to clipboard.",
+      "png": "Button to trigger html2canvas on the table container. Hide UI controls in the PNG.",
+      "print": "Native window.print() button with @media print CSS to hide nav/filters."
+    },
+    "icons": {
+      "library": "lucide-react",
+      "usage": "Use icons sparingly. FileUp (Upload), Search, Filter, MessageCircle (WhatsApp), Download (PNG), Printer (Print)."
+    }
+  },
+  "motion": {
+    "interactions": "Fast, subtle micro-interactions. hover:translate-y-[-1px] for buttons.",
+    "transitions": "transition-colors duration-200 for rows and buttons. Avoid transition-all.",
+    "loading": "Skeleton loaders for table rows if processing large CSVs."
+  },
+  "accessibility": {
+    "contrast": "APCA/WCAG AA compliant. Minimum 4.5:1 for standard text. Never use gray-on-gray.",
+    "focus": "focus:ring-2 focus:ring-blue-600 focus:outline-none on all inputs and buttons.",
+    "motion": "Respect prefers-reduced-motion media query."
+  },
+  "media_and_images": {
+    "empty_state_image": {
+      "url": "https://images.unsplash.com/photo-1519219788971-8d9797e0928e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDB8MHwxfHNlYXJjaHwxfHxlbXB0eSUyMGRvY3VtZW50JTIwZGVza3xlbnwwfHx8fDE3ODM1ODQyOTZ8MA&ixlib=rb-4.1.0&q=85",
+      "category": "empty_state",
+      "description": "Clean desk lamp image to be used optionally in the empty state or upload prompt background as a faint watermark (opacity-10)."
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. Do not use Inter for headings. Apply 'IBM Plex Sans' for all text, ensuring tabular-nums for table data.",
+    "2. Build the parser for CSV. Ensure it groups by 'Party Name'. Handle Indian Rupee formatting (e.g., ₹ 1,00,000.00).",
+    "3. Build the WhatsApp Export: Format the grouped data into a readable text string (e.g., using *bold* for totals and monospacing where possible).",
+    "4. For PNG export, recommend using 'html2canvas' library. Ensure an element ID (e.g., 'printable-report') wraps only the header, stats, and table, NOT the filters.",
+    "5. Print view: Add a standard '@media print' CSS block to hide navigation, sidebars, and filter controls.",
+    "6. Default the 'Age' filter to > 90 days as per user specs.",
+    "7. Include robust data-testid attributes on all interactive elements."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Do not apply global generic text-align: center on App.",
+    "Avoid generic centered layouts, simplistic gradients, and uniform styling.",
+    "Use 2-3x more spacing than feels comfortable. Cramped designs look cheap.",
+    "NEVER use AI assistant Emoji characters (🤖🧠💭💡) for icons.",
+    "Every interaction needs micro-animations (hover states, transitions).",
+    "Use sonner for toasts.",
+    "Prioritize Shadcn UI components but heavily customize their classes to match the Swiss/Finance aesthetic."
+  ]
+}
