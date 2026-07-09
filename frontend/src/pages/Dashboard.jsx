@@ -793,19 +793,3 @@ function AgePill({ age }) {
     </span>
   );
 }
-
-// Inline colors used for html2canvas exports (plain colored text with dot,
-// avoids tabular-nums / pill-background rendering bugs in html2canvas).
-function ageTextColor(age) {
-  if (age > 180) return "#b91c1c";
-  if (age > 90) return "#b45309";
-  if (age > 60) return "#854d0e";
-  return "#047857";
-}
-
-function ageDotColor(age) {
-  if (age > 180) return "#ef4444";
-  if (age > 90) return "#f59e0b";
-  if (age > 60) return "#eab308";
-  return "#10b981";
-}
